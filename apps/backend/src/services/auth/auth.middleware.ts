@@ -58,7 +58,9 @@ export class AuthMiddleware implements NestMiddleware {
       throw new HttpForbiddenException();
     }
     // outside the try: a Control Plane outage must stay a 503, not a sign out
-    await this._controlPlaneService.assertSession(String(auth));
+    if (!(await this._controlPlaneService.isSessionActive(String(auth)))) {
+      throw new HttpForbiddenException();
+    }
     try {
       // Verify the JWT signature only. Never trust authorization-relevant
       // claims (id, isSuperAdmin, activated) from the token body — always

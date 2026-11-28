@@ -2,7 +2,6 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 export type ControlPlaneOperator = {
@@ -77,12 +76,12 @@ export class ControlPlaneService {
     return AuthService.signJWT({ id: userId, sid });
   }
 
-  // throws a 403 when the session is over, and a 503 when Control Plane cannot
-  // tell, so an outage doesn't sign everybody out
-  async assertSession(auth: string) {
+  // false when the session is over. Throws a 503 when Control Plane cannot tell,
+  // so an outage doesn't sign everybody out
+  async isSessionActive(auth: string): Promise<boolean> {
     const sid = this.getSessionId(auth);
     if (!sid) {
-      throw new HttpForbiddenException();
+      return false;
     }
 
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -91,7 +90,7 @@ export class ControlPlaneService {
         (await ioRedis.get(checkedKey(sid))) &&
         (await ioRedis.get(sessionKey(sid)))
       ) {
-        return;
+        return true;
       }
 
       // the refresh token rotates on every use, only one request may use it
@@ -136,7 +135,7 @@ export class ControlPlaneService {
   private async verifySession(sid: string) {
     const session = await this.getSession(sid);
     if (!session) {
-      throw new HttpForbiddenException();
+      return false;
     }
 
     let operator = await this.getOperator(session.access_token);
@@ -166,10 +165,11 @@ export class ControlPlaneService {
       operator.platformRole !== session.platformRole
     ) {
       await ioRedis.del(sessionKey(sid));
-      throw new HttpForbiddenException();
+      return false;
     }
 
     await ioRedis.set(checkedKey(sid), '1', 'EX', CHECKED_SECONDS);
+    return true;
   }
 
   private getOperator(accessToken: string) {
