@@ -139,7 +139,7 @@ export function withContinueProvider<TItem, TSelection>(
           {!!onBack && (
             <div className="mt-[24px]">
               <Button type="button" onClick={onBack}>
-                {t('back_to_postiz', 'Back to Postiz')}
+                {t('back_to_postiz', 'Back to MiraiLabs Studio')}
               </Button>
             </div>
           )}
@@ -209,7 +209,7 @@ export function withContinueProvider<TItem, TSelection>(
           </Button>
           {!!onBack && hasDisabled && (
             <Button type="button" secondary={true} onClick={onBack}>
-              {t('back_to_postiz', 'Back to Postiz')}
+              {t('back_to_postiz', 'Back to MiraiLabs Studio')}
             </Button>
           )}
         </div>

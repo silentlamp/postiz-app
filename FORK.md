@@ -1,6 +1,7 @@
 # Internal fork
 
-Internal build of Postiz for publishing to Facebook, Instagram, Threads and TikTok.
+MiraiLabs Studio is our internal build of Postiz for publishing to Facebook, Instagram,
+Threads and TikTok.
 
 ## Branches
 
@@ -37,6 +38,14 @@ keeping it deleted (`git rm <file>`).
 Not covered by Control Plane sign in: the organization's public API key and the OAuth tokens
 issued to MCP clients keep working after an operator is disabled. Rotate or revoke them in
 Settings when someone leaves.
+
+## Name
+
+The product is called MiraiLabs Studio in everything people read. Internal names stay as
+upstream has them (`@gitroom/*`, `postiz` containers, volumes, environment variables, the
+Mastra agent id), so upstream merges stay possible. Expect conflicts on renamed strings:
+keep the upstream change and put our name back, and check new strings after a merge with
+`git grep -w Postiz -- apps libraries`.
 
 ## Control Plane setup
 

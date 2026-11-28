@@ -1,7 +1,7 @@
 {
-  "name": "gitroom",
+  "name": "mirai-studio",
   "version": "1.0.0",
-  "description": "",
+  "description": "MiraiLabs Studio: schedules and publishes posts to social channels",
   "main": "index.js",
   "license": "AGPL-3.0",
   "keywords": [],
