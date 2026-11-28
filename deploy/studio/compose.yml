@@ -10,6 +10,8 @@ services:
       FRONTEND_URL: https://studio.mirailabs.space
       NEXT_PUBLIC_BACKEND_URL: https://studio.mirailabs.space/api
       BACKEND_INTERNAL_URL: http://localhost:3000
+      # the address Settings shows for MCP clients, OAuth only works on the root
+      MCP_URL: https://studio.mirailabs.space
       DATABASE_URL: postgresql://postiz:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postiz-postgres:5432/postiz
       REDIS_URL: redis://postiz-redis:6379
       TEMPORAL_ADDRESS: temporal:7233

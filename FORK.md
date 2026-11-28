@@ -64,6 +64,20 @@ needs its own developer app, with the redirect URL
 Per network requirements (app review, permissions, media rules) are in the upstream
 documentation: <https://docs.postiz.com/providers>.
 
+## MCP, CLI and public API
+
+All three talk to our server, with a key or a sign in from Settings > Agents / Dev.
+
+- MCP with sign in: `https://studio.mirailabs.space/mcp-oauth-dynamic`. Sign in to Studio in
+  the browser first.
+- MCP with the API key: `https://studio.mirailabs.space/mcp`, header
+  `Authorization: Bearer <key>`.
+- CLI (`npm install -g postiz`): set both `POSTIZ_API_URL=https://studio.mirailabs.space/api`
+  and `POSTIZ_API_KEY`. Without the URL the CLI sends the key to Postiz Cloud.
+
+Do not use `postiz auth:login` or the "official connector" listings: both belong to Postiz
+Cloud, not to this server.
+
 ## Deployment
 
 `studio.mirailabs.space`. A push to `fork` runs the **Deploy Studio** workflow: it builds the
