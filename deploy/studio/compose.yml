@@ -1,0 +1,124 @@
+services:
+  postiz:
+    image: ${POSTIZ_IMAGE:?select a Postiz image}
+    restart: unless-stopped
+    # secrets and channel credentials, see release.sh
+    env_file:
+      - ${STUDIO_ENV_FILE:?path of the server env file}
+    environment:
+      MAIN_URL: https://studio.mirailabs.space
+      FRONTEND_URL: https://studio.mirailabs.space
+      NEXT_PUBLIC_BACKEND_URL: https://studio.mirailabs.space/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postiz:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postiz-postgres:5432/postiz
+      REDIS_URL: redis://postiz-redis:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      CONTROL_PLANE_URL: http://control-plane:8090
+      IS_GENERAL: "true"
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+      ENCRYPTION_PROVIDER: local
+      API_LIMIT: "30"
+    volumes:
+      - config:/config
+      - uploads:/uploads
+    ports:
+      - "127.0.0.1:4007:5000"
+    networks:
+      - default
+      - control-plane
+    depends_on:
+      postiz-postgres:
+        condition: service_healthy
+      postiz-redis:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "Promise.all(['/api/', '/auth/login'].map((p) => fetch('http://127.0.0.1:5000' + p).then((r) => { if (!r.ok) throw new Error(p); }))).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      # the first start pushes the database schema
+      start_period: 300s
+
+  postiz-postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postiz
+      POSTGRES_DB: postiz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postiz", "-d", "postiz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # holds the sign in sessions and the queues, so it is persisted
+  postiz-redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  temporal-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD:?set TEMPORAL_POSTGRES_PASSWORD}
+    volumes:
+      - temporal-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # visibility lives in Postgres, Elasticsearch is too heavy for this server
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    restart: unless-stopped
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD:?set TEMPORAL_POSTGRES_PASSWORD}
+      POSTGRES_SEEDS: temporal-postgres
+      # Postgres visibility has three Text slots, leave them for Postiz
+      SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES: "true"
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address $$(hostname -i):7233"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 30s
+
+networks:
+  control-plane:
+    external: true
+    name: mirai-console_default
+
+volumes:
+  config:
+  uploads:
+  postgres:
+  redis:
+  temporal-postgres:

@@ -22,6 +22,7 @@ export class EnterpriseController {
     if (
       !payload || typeof payload !== 'object' ||
       'providerName' in payload || // login token (full User row)
+      'sid' in payload || // login token (Control Plane session)
       'orgId' in payload || // team invite token
       'expires' in payload // password reset token
     ) {

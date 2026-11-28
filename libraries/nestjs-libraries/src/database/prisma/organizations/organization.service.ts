@@ -8,7 +8,7 @@ import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
-import { Organization, ShortLinkPreference, User } from '@prisma/client';
+import { Organization, Role, ShortLinkPreference, User } from '@prisma/client';
 import { AutopostService } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.service';
 
 @Injectable()
@@ -27,6 +27,14 @@ export class OrganizationService {
       this._notificationsService.hasEmailProvider(),
       ip,
       userAgent
+    );
+  }
+
+  addToSharedOrg(userId: string, role: Role) {
+    return this._organizationRepository.addToSharedOrg(
+      userId,
+      role,
+      process.env.CONTROL_PLANE_ORG_NAME || 'Internal'
     );
   }
 

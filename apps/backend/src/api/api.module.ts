@@ -4,10 +4,10 @@ import { AuthService } from '@gitroom/backend/services/auth/auth.service';
 import { UsersController } from '@gitroom/backend/api/routes/users.controller';
 import { AuthMiddleware } from '@gitroom/backend/services/auth/auth.middleware';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
-import { PaymentController } from '@gitroom/backend/api/routes/payment.controller';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 import { PaymentProviderManager } from '@gitroom/nestjs-libraries/services/payment/payment.provider.manager';
 import { RevenueCatProvider } from '@gitroom/nestjs-libraries/services/payment/providers/revenuecat.provider';
+import { ControlPlaneService } from '@gitroom/nestjs-libraries/services/control-plane.service';
 import { AnalyticsController } from '@gitroom/backend/api/routes/analytics.controller';
 import { PoliciesGuard } from '@gitroom/backend/services/auth/permissions/permissions.guard';
 import { PermissionsService } from '@gitroom/backend/services/auth/permissions/permissions.service';
@@ -22,7 +22,6 @@ import { UploadWidgetAuthMiddleware } from '@gitroom/backend/services/auth/uploa
 import { ClippingWidgetController } from '@gitroom/backend/api/routes/clipping.widget.controller';
 import { ClippingWidgetAuthMiddleware } from '@gitroom/backend/services/auth/clipping.widget.auth.middleware';
 import { UploadModule } from '@gitroom/nestjs-libraries/upload/upload.module';
-import { BillingController } from '@gitroom/backend/api/routes/billing.controller';
 import { NotificationsController } from '@gitroom/backend/api/routes/notifications.controller';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
@@ -48,14 +47,6 @@ import {
 } from '@gitroom/backend/api/routes/oauth.controller';
 import { AnnouncementsController } from '@gitroom/backend/api/routes/announcements.controller';
 import { AdminController } from '@gitroom/backend/api/routes/admin.controller';
-import { AuthProviderManager } from '@gitroom/backend/services/auth/providers/providers.manager';
-import { GithubProvider } from '@gitroom/backend/services/auth/providers/github.provider';
-import { GoogleProvider } from '@gitroom/backend/services/auth/providers/google.provider';
-import { AppleProvider } from '@gitroom/backend/services/auth/providers/apple.provider';
-import { FarcasterProvider } from '@gitroom/backend/services/auth/providers/farcaster.provider';
-import { WalletProvider } from '@gitroom/backend/services/auth/providers/wallet.provider';
-import { OauthProvider } from '@gitroom/backend/services/auth/providers/oauth.provider';
-import { StripeController } from '@gitroom/backend/api/routes/stripe.controller';
 
 const authenticatedController = [
   UsersController,
@@ -65,7 +56,6 @@ const authenticatedController = [
   PostsController,
   MediaController,
   ClippingController,
-  BillingController,
   NotificationsController,
   CopilotController,
   WebhookController,
@@ -90,8 +80,6 @@ const authenticatedController = [
       ]
     : [
         RootController,
-        PaymentController,
-        StripeController,
         AuthController,
         PublicController,
         MonitorController,
@@ -104,6 +92,7 @@ const authenticatedController = [
       ],
   providers: [
     AuthService,
+    ControlPlaneService,
     StripeService,
     PaymentService,
     PaymentProviderManager,
@@ -118,13 +107,6 @@ const authenticatedController = [
     IntegrationManager,
     TrackService,
     ShortLinkService,
-    AuthProviderManager,
-    GithubProvider,
-    GoogleProvider,
-    AppleProvider,
-    FarcasterProvider,
-    WalletProvider,
-    OauthProvider,
   ],
   get exports() {
     return [...this.imports, ...this.providers];

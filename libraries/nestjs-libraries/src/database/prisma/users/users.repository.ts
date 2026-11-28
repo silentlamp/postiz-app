@@ -173,6 +173,55 @@ export class UsersRepository {
     });
   }
 
+  async getOrCreateProviderUser(
+    provider: Provider,
+    providerId: string,
+    email: string,
+    ip: string,
+    agent: string
+  ) {
+    const user = await this._user.model.user.findFirst({
+      where: {
+        providerId,
+        providerName: provider,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (user) {
+      return user;
+    }
+
+    // the same email with another provider id is an account that was created
+    // again at the provider, it takes over the existing user
+    return this._user.model.user.upsert({
+      where: {
+        email_providerName: {
+          email,
+          providerName: provider,
+        },
+      },
+      update: {
+        providerId,
+      },
+      create: {
+        email,
+        providerName: provider,
+        providerId,
+        password: '',
+        timezone: 0,
+        ip,
+        agent,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   async deleteAccount(userId: string) {
     const user = await this._user.model.user.findUnique({
       where: {

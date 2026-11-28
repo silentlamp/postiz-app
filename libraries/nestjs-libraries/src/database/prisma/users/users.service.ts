@@ -38,6 +38,22 @@ export class UsersService {
     return this._organizationRepository.getImpersonateUser(name);
   }
 
+  getOrCreateProviderUser(
+    provider: Provider,
+    providerId: string,
+    email: string,
+    ip: string,
+    userAgent: string
+  ) {
+    return this._usersRepository.getOrCreateProviderUser(
+      provider,
+      providerId,
+      email,
+      ip,
+      userAgent
+    );
+  }
+
   getUserByProvider(providerId: string, provider: Provider) {
     return this._usersRepository.getUserByProvider(providerId, provider);
   }

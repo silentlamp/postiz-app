@@ -31,6 +31,7 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import { ControlPlaneService } from '@gitroom/nestjs-libraries/services/control-plane.service';
 import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
 import {
   AuthorizationActions,
@@ -46,7 +47,8 @@ export class UsersController {
     private _authService: AuthService,
     private _orgService: OrganizationService,
     private _userService: UsersService,
-    private _trackService: TrackService
+    private _trackService: TrackService,
+    private _controlPlaneService: ControlPlaneService
   ) {}
 
   @Get('/chatbase-token')
@@ -248,22 +250,6 @@ export class UsersController {
     return this._orgService.updateApiKey(organization.id);
   }
 
-  @Get('/subscription')
-  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
-  async getSubscription(@GetOrgFromRequest() organization: Organization) {
-    const subscription = await this._paymentService.getSubscription(
-      organization.id
-    );
-
-    return subscription ? { subscription } : { subscription: undefined };
-  }
-
-  @Get('/subscription/tiers')
-  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
-  async tiers() {
-    return this._paymentService.getDefaultProvider('web').getPackages();
-  }
-
   @Post('/join-org')
   async joinOrg(
     @GetUserFromRequest() user: User,
@@ -324,50 +310,15 @@ export class UsersController {
     response.status(200).send();
   }
 
-  @Get('/delete-account-info')
-  getDeleteAccountInfo(@GetUserFromRequest() user: User) {
-    return this._userService.getDeleteAccountInfo(user.id);
-  }
-
-  @Post('/delete-account')
-  async deleteAccount(
-    @GetUserFromRequest() user: User,
+  @Post('/logout')
+  async logout(
     @Req() req: Request,
     @Res({ passthrough: true }) response: Response
   ) {
-    const impersonate = req.cookies.impersonate || req.headers.impersonate;
-    if (impersonate) {
-      throw new HttpException(
-        'Account cannot be deleted while impersonating',
-        400
-      );
-    }
-
-    // Cancel billing before scrubbing the account — once the account is
-    // deleted there is no way to retry a failed cancellation
-    const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(
-      user.id
+    await this._controlPlaneService.destroySession(
+      String(req.headers.auth || req.cookies?.auth)
     );
 
-    for (const org of ownedOrgs) {
-      try {
-        await this._paymentService.cancelAllSubscriptions(org.id);
-      } catch (err) {
-        console.log(err);
-        throw new HttpException(
-          'Could not cancel your subscription, please try again or contact support',
-          400
-        );
-      }
-    }
-
-    await this._userService.deleteAccount(user.id);
-
-    return this.logout(response);
-  }
-
-  @Post('/logout')
-  logout(@Res({ passthrough: true }) response: Response) {
     response.header('logout', 'true');
     response.cookie('auth', '', {
       domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),

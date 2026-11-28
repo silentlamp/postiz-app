@@ -8,6 +8,7 @@ import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.man
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { ControlPlaneService } from '@gitroom/nestjs-libraries/services/control-plane.service';
 
 export const removeAuth = (res: Response) => {
   res.cookie('auth', '', {
@@ -48,13 +49,16 @@ const refuseStaleSelection = (res: Response, cookie: string) => {
 export class AuthMiddleware implements NestMiddleware {
   constructor(
     private _organizationService: OrganizationService,
-    private _userService: UsersService
+    private _userService: UsersService,
+    private _controlPlaneService: ControlPlaneService
   ) {}
   async use(req: Request, res: Response, next: NextFunction) {
     const auth = req.headers.auth || req.cookies.auth;
     if (!auth) {
       throw new HttpForbiddenException();
     }
+    // outside the try: a Control Plane outage must stay a 503, not a sign out
+    await this._controlPlaneService.assertSession(String(auth));
     try {
       // Verify the JWT signature only. Never trust authorization-relevant
       // claims (id, isSuperAdmin, activated) from the token body — always

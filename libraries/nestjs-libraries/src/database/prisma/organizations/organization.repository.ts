@@ -470,6 +470,52 @@ export class OrganizationRepository {
     return create;
   }
 
+  // everybody works in one organization, the oldest one, so channels, posts and
+  // media are shared by the whole team
+  async addToSharedOrg(userId: string, role: Role, name: string) {
+    const organization =
+      (await this._organization.model.organization.findFirst({
+        where: {
+          deletedAt: null,
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+        select: {
+          id: true,
+        },
+      })) ||
+      (await this._organization.model.organization.create({
+        data: {
+          name,
+          apiKey: AuthService.fixedEncryption(makeSecureId(20)),
+        },
+        select: {
+          id: true,
+        },
+      }));
+
+    return this._userOrg.model.userOrganization.upsert({
+      where: {
+        userId_organizationId: {
+          userId,
+          organizationId: organization.id,
+        },
+      },
+      update: {
+        role,
+      },
+      create: {
+        userId,
+        organizationId: organization.id,
+        role,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   async createOrgAndUser(
     body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
     hasEmail: boolean,

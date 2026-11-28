@@ -131,6 +131,7 @@ export class PublicController {
         !pricing[load.billing] ||
         'timeLimit' in load || // team invite token
         'providerName' in load || // login token (full User row)
+        'sid' in load || // login token (Control Plane session)
         'expires' in load // password reset token
       ) {
         return { success: false };

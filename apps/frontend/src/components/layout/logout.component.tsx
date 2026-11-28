@@ -21,12 +21,11 @@ export const LogoutComponent: FC<{ isIcon?: boolean }> = ({ isIcon }) => {
         t('yes_logout', 'Yes logout')
       )
     ) {
+      await fetch('/user/logout', {
+        method: 'POST',
+      });
       if (!isSecured) {
         setCookie('auth', '', -10);
-      } else {
-        await fetch('/user/logout', {
-          method: 'POST',
-        });
       }
       window.location.href = '/';
     }

@@ -1,0 +1,93 @@
+name: Deploy Studio
+
+# builds the fork and deploys it to studio.mirailabs.space
+on:
+  push:
+    branches: [fork]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-studio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/silentlamp/postiz-app:sha-${{ github.sha }}
+
+jobs:
+  image:
+    if: github.repository == 'silentlamp/postiz-app' && github.ref == 'refs/heads/fork'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.dev
+          push: true
+          tags: ${{ env.IMAGE }}
+          build-args: NEXT_PUBLIC_VERSION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          provenance: false
+          cache-from: type=gha,scope=studio
+          cache-to: type=gha,scope=studio,mode=max
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Upload release and verify VPS health
+        env:
+          DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_KEY"
+          test -n "$KNOWN_HOSTS"
+          test -n "$VPS_HOST"
+          test -n "$VPS_USER"
+
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/studio-deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          target="$VPS_USER@$VPS_HOST"
+          ssh_opts=(-i "$HOME/.ssh/studio-deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30)
+          upload="$(ssh "${ssh_opts[@]}" "$target" 'mktemp -d "$HOME/studio-upload.XXXXXXXX"')"
+          [[ "$upload" =~ ^/home/[a-zA-Z0-9_-]+/studio-upload\.[a-zA-Z0-9]+$ ]]
+          scp "${ssh_opts[@]}" deploy/studio/compose.yml deploy/studio/release.sh deploy/studio/install-nginx.sh "$target:$upload/"
+
+          # the registry token only lives in a throwaway docker config
+          printf '%s' "$REGISTRY_TOKEN" | ssh "${ssh_opts[@]}" "$target" \
+            "export DOCKER_CONFIG='$upload/docker' && docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin && docker pull '$IMAGE'; status=\$?; rm -rf '$upload/docker'; exit \$status"
+
+          ssh "${ssh_opts[@]}" "$target" \
+            "mkdir -p \"\$HOME/mirai-studio\" && cp '$upload/install-nginx.sh' \"\$HOME/mirai-studio/\" && bash '$upload/release.sh' '$upload/compose.yml' '$IMAGE'"
+          ssh "${ssh_opts[@]}" "$target" "rm -rf '$upload'"
